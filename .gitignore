@@ -13,3 +13,11 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Yerel ayarlar ve ara kopyalar
+.streamlit/secrets.toml
+*.bak
+*_backup_*/
+*_backup_*.py
+*_backup.csv
+*.log

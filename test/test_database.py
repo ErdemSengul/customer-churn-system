@@ -6,6 +6,8 @@ Veritabanı testleri (Arkın).
 
 PostgreSQL kapalıysa testler hata vermez, "atlandı" (skipped) olarak görünür.
 """
+import os
+
 import pytest
 
 from src import data_loader as dl
@@ -14,6 +16,11 @@ from src.generate_synthetic import GeneratorConfig, generate
 
 @pytest.fixture(scope="module")
 def conn_ok():
+    if os.getenv("CHURN_RELEASE_CHECK") == "1":
+        with dl.get_connection() as conn:
+            assert conn.execute("SHOW transaction_read_only").fetchone()[0] == "on"
+        assert dl.count_customers() > 0, "Veritabanı boş."
+        return True
     try:
         dl.init_db()
     except dl.DatabaseError as e:

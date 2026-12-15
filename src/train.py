@@ -18,8 +18,6 @@ os.environ["GIT_PYTHON_REFRESH"] = "quiet"
 warnings.filterwarnings("ignore")
 
 import joblib
-import mlflow
-import mlflow.sklearn
 import numpy as np
 import pandas as pd
 
@@ -36,7 +34,6 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_validate
-from xgboost import XGBClassifier
 
 from src.config import (
     BEST_MODEL_PATH,
@@ -67,11 +64,25 @@ def load_training_dataframe() -> tuple[pd.DataFrame, str]:
         return pd.read_csv(RAW_CSV), f"CSV ({RAW_CSV.name})"
 
 
+def selection_score(cv_metrics):
+    """
+    ChurnShield AI model değerlendirme mekanizması.
+    Yalnızca çapraz doğrulama sonuçlarını kullanır.
+    """
+
+    return (
+        0.40 * cv_metrics["cv_pr_auc"]
+        + 0.35 * cv_metrics["cv_roc_auc"]
+        + 0.25 * cv_metrics["cv_f1_opt"]
+    )
+
+
 def get_candidate_models(scale_pos_weight: float) -> dict[str, tuple[object, bool]]:
     """
     Aday modeller sözlüğü: {model_adi: (estimator, scale_numeric_features)}
     Lineer modellerde StandardScaler açık (True), ağaç modellerinde kapalı (False).
     """
+    from xgboost import XGBClassifier
     return {
         "Dummy_Baseline": (
             DummyClassifier(strategy="most_frequent", random_state=SEED),
@@ -143,6 +154,7 @@ def find_optimal_threshold(y_true: pd.Series, y_prob: np.ndarray) -> float:
 
 
 def run_experiments_and_track(n_splits: int = 5) -> pd.DataFrame:
+    import mlflow.sklearn
     print("[1/4] Veri yükleniyor...")
     df_raw, source_name = load_training_dataframe()
     print(f"      Kaynak: {source_name} | Satır: {len(df_raw)} | Churn oranı: %{df_raw[TARGET_CHURN].mean()*100:.2f}")
@@ -189,6 +201,13 @@ def run_experiments_and_track(n_splits: int = 5) -> pd.DataFrame:
             )
 
             cv_metrics = {
+                "cv_f1_opt": float(
+                    f1_score(
+                        y_train,
+                        oof_probs >= opt_threshold,
+                        zero_division=0
+                    )
+                ),
                 "cv_accuracy": round(float(np.mean(cv_res["test_accuracy"])), 4),
                 "cv_precision": round(float(np.mean(cv_res["test_precision"])), 4),
                 "cv_recall": round(float(np.mean(cv_res["test_recall"])), 4),
@@ -196,6 +215,8 @@ def run_experiments_and_track(n_splits: int = 5) -> pd.DataFrame:
                 "cv_roc_auc": round(float(np.mean(cv_res["test_roc_auc"])), 4),
                 "cv_pr_auc": round(float(np.mean(cv_res["test_average_precision"])), 4),
             }
+
+            composite_score = selection_score(cv_metrics)
 
             # Tüm eğitim setiyle eğit ve %20 test setinde değerlendir
             pipeline.fit(X_train, y_train)
@@ -245,12 +266,6 @@ def run_experiments_and_track(n_splits: int = 5) -> pd.DataFrame:
                 f"(def@0.50: {test_metrics['test_f1_default50']:.4f})"
             )
 
-            # Model seçimi: PR-AUC (%40) + ROC-AUC (%35) + Optimize Test F1 (%25)
-            composite_score = (
-                0.40 * cv_metrics["cv_pr_auc"]
-                + 0.35 * cv_metrics["cv_roc_auc"]
-                + 0.25 * test_metrics["test_f1_opt"]
-            )
             if composite_score > best_score and model_name != "Dummy_Baseline":
                 best_score = composite_score
                 best_bundle = {
@@ -284,11 +299,8 @@ def predict_churn(df_customers: pd.DataFrame) -> pd.DataFrame:
 
     probs = pipeline.predict_proba(df_customers)[:, 1]
     preds = (probs >= threshold).astype(int)
-    risk_tier = pd.cut(
-        probs,
-        bins=[-0.01, 0.30, threshold, 0.75, 1.01],
-        labels=["Dusuk_Risk", "Izlenmeli", "Yuksek_Risk", "Kritik_Risk"],
-    ).astype(str)
+    from src.predict import risk
+    risk_tier = [risk(p, threshold)[1] for p in probs]
 
     return pd.DataFrame({
         "customer_id": df_customers["customer_id"].values if "customer_id" in df_customers else range(len(df_customers)),
