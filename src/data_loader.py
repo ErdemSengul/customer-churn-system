@@ -2,10 +2,10 @@
 Veritabanı katmanı (PostgreSQL). Sorumlu: Arkın
 
 Ne yapar?
-  - Veritabanında 8 tabloyu ve bunları birleştiren "churn_dataset" görünümünü kurar.
-  - Üretilen müşteri verisini (tek büyük tablo) 8 kaynağa bölerek veritabanına yazar.
-  - Birleşik veriyi geri okuyup pandas DataFrame olarak verir.
-  - Veri kalite kontrollerini çalıştırır.
+- Veritabanında 8 tabloyu ve bunları birleştiren "churn_dataset" görünümünü kurar.
+- Üretilen müşteri verisini (tek büyük tablo) 8 kaynağa bölerek veritabanına yazar.
+- Birleşik veriyi geri okuyup pandas DataFrame olarak verir.
+- Veri kalite kontrollerini çalıştırır.
 
 Komut satırından (proje kök klasöründe):
   python -m src.data_loader setup               # her şeyi kur (ilk sefer bunu çalıştırın)
@@ -233,14 +233,17 @@ def _print_checks() -> bool:
     return ok
 
 
-def _generate(n: int, churn: float, seed: int) -> int:
+def _generate(n: int, churn: float, seed: int | None = None) -> int:
     from src.generate_synthetic import GeneratorConfig, generate_and_store
 
     cfg = GeneratorConfig(n_customers=n, churn_target_rate=churn, seed=seed)
     df, report = generate_and_store(
         cfg, progress=lambda p, msg: print(f"  %{int(p * 100):3d}  {msg}")
     )
-    print(f"  {len(df)} müşteri üretildi -> {RAW_CSV.relative_to(ROOT)} ve veritabanı")
+    print(
+        f"  {len(df)} müşteri üretildi (seed={report['config']['seed']}, "
+        f"gerçek churn=%{report['churn_rate'] * 100:.2f}) -> {RAW_CSV.relative_to(ROOT)} ve veritabanı"
+    )
     return len(df)
 
 
@@ -253,7 +256,7 @@ def main(argv=None) -> int:
     g = sub.add_parser("generate", help="yeni veri üret ve yükle")
     g.add_argument("--n", type=int, default=10_000, help="müşteri sayısı (varsayılan 10000)")
     g.add_argument("--churn", type=float, default=0.25, help="hedef churn oranı (varsayılan 0.25)")
-    g.add_argument("--seed", type=int, default=42)
+    g.add_argument("--seed", type=int, default=None, help="seed (boş bırakılırsa rastgele üretilir)")
     ld = sub.add_parser("load", help="CSV'yi veritabanına yükle")
     ld.add_argument("--csv", type=Path, default=RAW_CSV)
     ex = sub.add_parser("export", help="birleşik veriyi CSV'ye yaz")
@@ -279,7 +282,7 @@ def main(argv=None) -> int:
                 print(f"  {load_csv(RAW_CSV)} müşteri yüklendi.")
             else:
                 print("2/3 CSV bulunamadı, yeni veri üretiliyor...")
-                _generate(10_000, 0.25, 42)
+                _generate(10_000, 0.25, None)
             print("3/3 Kalite kontrolleri:")
             ok = _print_checks()
             print("Özet:", summary())
