@@ -304,6 +304,7 @@ def generate(cfg: GeneratorConfig | None = None, progress=None) -> pd.DataFrame:
     ).round(2)
     total_spent = (order_count * avg_basket * rng.uniform(0.9, 1.1, n)).round(2)
     spend_last_12m = (orders_last_12m * avg_basket * rng.uniform(0.9, 1.1, n)).round(2)
+    total_spent = np.maximum(total_spent, spend_last_12m)
 
     # 5) İndirim, iade, şikayet, memnuniyet
     step(0.50, "Memnuniyet ve dijital davranış üretiliyor...")

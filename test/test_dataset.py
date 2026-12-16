@@ -34,23 +34,58 @@ PRODUCTS = [
 ]
 SHARE_PRODUCT_COLS = [f"share_{p}" for p in PRODUCTS]
 SHARE_CHANNEL_COLS = ["share_app", "share_web", "share_store"]
-WINTER_COLS = [f"winter_prob_{p}" for p in PRODUCTS]
+SEASON_COLS = [f"season_prob_{p}" for p in PRODUCTS]
 
 EXPECTED_COLUMNS = [
-    "customer_id", "age", "gender", "city", "region", "city_cold_index",
-    "income_level", "payment_method", "tenure_months", "first_purchase_date",
-    "last_purchase_date", "recency_days", "order_count", "orders_last_12m",
-    "orders_last_3m", "orders_prev_3m", "avg_days_between_orders",
-    "recency_ratio", "total_spent", "spend_last_12m", "avg_basket",
-    "discount_order_ratio", "return_count", "return_rate", "complaint_count",
-    "support_tickets", "csat", "nps", "app_sessions_per_month",
-    "web_visits_per_month", *SHARE_CHANNEL_COLS, "preferred_product",
-    *SHARE_PRODUCT_COLS, "campaigns_received", "campaign_opens",
-    "campaign_clicks", "campaign_conversions", "email_open_rate",
-    "email_click_rate", "campaign_conversion_rate", "email_unsubscribed",
-    "loyalty_member", "loyalty_tier", "points_balance", "referral_count",
-    "expected_winter_orders", *WINTER_COLS, "top_winter_product",
-    "loyalty_score", "loyalty_segment", "churn",
+    "customer_id",
+    "snapshot_date",
+    "age",
+    "gender",
+    "city",
+    "region",
+    "city_cold_index",
+    "income_level",
+    "payment_method",
+    "tenure_months",
+    "first_purchase_date",
+    "last_purchase_date",
+    "recency_days",
+    "order_count",
+    "orders_last_12m",
+    "orders_last_3m",
+    "orders_prev_3m",
+    "avg_days_between_orders",
+    "recency_ratio",
+    "total_spent",
+    "spend_last_12m",
+    "avg_basket",
+    "discount_order_ratio",
+    "return_count",
+    "return_rate",
+    "complaint_count",
+    "support_tickets",
+    "csat",
+    "nps",
+    "app_sessions_per_month",
+    "web_visits_per_month",
+    *SHARE_CHANNEL_COLS,
+    "preferred_product",
+    *SHARE_PRODUCT_COLS,
+    "campaigns_received",
+    "campaign_opens",
+    "campaign_clicks",
+    "campaign_conversions",
+    "email_open_rate",
+    "email_click_rate",
+    "campaign_conversion_rate",
+    "email_unsubscribed",
+    "referral_count",
+    "expected_season_orders",
+    *SEASON_COLS,
+    "top_season_product",
+    "loyalty_score",
+    "loyalty_segment",
+    "churn",
 ]
 
 CATEGORIES = {
@@ -59,10 +94,9 @@ CATEGORIES = {
     "payment_method": {"kredi_karti", "havale", "kapida_odeme", "dijital_cuzdan"},
     "region": {"Marmara", "Ege", "Akdeniz", "İç Anadolu", "Karadeniz",
                "Doğu Anadolu", "Güneydoğu Anadolu"},
-    "loyalty_tier": {"yok", "bronz", "gumus", "altin"},
     "loyalty_segment": {"Kayip_Riski", "Riskli", "Potansiyel", "Sadik", "Sampiyon"},
     "preferred_product": set(PRODUCTS),
-    "top_winter_product": set(PRODUCTS),
+    "top_season_product": set(PRODUCTS),
 }
 
 # Eksik veri olması BEKLENEN sütunlar
@@ -95,18 +129,17 @@ RANGES = {
     "csat": (1, 5),
     "nps": (0, 10),
     "loyalty_score": (0, 100),
-    "points_balance": (0, None),
     **{c: (0, 1) for c in [
         "discount_order_ratio", "return_rate", "email_open_rate",
         "email_click_rate", "campaign_conversion_rate",
-        *SHARE_CHANNEL_COLS, *SHARE_PRODUCT_COLS, *WINTER_COLS,
+        *SHARE_CHANNEL_COLS, *SHARE_PRODUCT_COLS, *SEASON_COLS,
     ]},
     **{c: (0, None) for c in [
         "orders_last_12m", "orders_last_3m", "orders_prev_3m", "return_count",
         "complaint_count", "support_tickets", "app_sessions_per_month",
         "web_visits_per_month", "campaigns_received", "campaign_opens",
         "campaign_clicks", "campaign_conversions", "referral_count",
-        "expected_winter_orders", "avg_days_between_orders", "recency_ratio",
+        "expected_season_orders", "avg_days_between_orders", "recency_ratio",
     ]},
 }
 
@@ -200,7 +233,7 @@ def test_categories(df, col):
 
 
 def test_binary_columns(df):
-    for col in ["churn", "loyalty_member", "email_unsubscribed"]:
+    for col in ["churn", "email_unsubscribed"]:
         assert set(df[col].unique()) <= {0, 1}, f"{col} sadece 0/1 olmalı"
 
 
@@ -330,11 +363,11 @@ def test_preferred_product_is_max_share(df):
     assert not mask.any(), f"preferred_product en yüksek paylı ürün değil: {_bad_ids(df, mask)}"
 
 
-def test_top_winter_product_is_max_prob(df):
-    mx = df[WINTER_COLS].max(axis=1)
-    top = df.apply(lambda r: r[f"winter_prob_{r['top_winter_product']}"], axis=1)
+def test_top_season_product_is_max_prob(df):
+    mx = df[SEASON_COLS].max(axis=1)
+    top = df.apply(lambda r: r[f"season_prob_{r['top_season_product']}"], axis=1)
     mask = (mx - top) > 1e-9
-    assert not mask.any(), f"top_winter_product en olası ürün değil: {_bad_ids(df, mask)}"
+    assert not mask.any(), f"top_season_product en olası ürün değil: {_bad_ids(df, mask)}"
 
 
 def test_order_counts_nested(df):
@@ -345,11 +378,7 @@ def test_order_counts_nested(df):
     assert not mask.any(), f"Sipariş sayıları tutarsız: {_bad_ids(df, mask)}"
 
 
-@pytest.mark.xfail(
-    reason="BİLİNEN VERİ HATASI: bazı müşterilerde son 12 ay harcaması toplam "
-           "harcamadan büyük (generate_synthetic.py düzeltilmeli)",
-    strict=False,
-)
+
 def test_spend_last_12m_not_above_total(df):
     mask = df["spend_last_12m"] > df["total_spent"] + 0.01
     assert not mask.any(), f"spend_last_12m > total_spent: {_bad_ids(df, mask)}"
@@ -400,11 +429,22 @@ def test_recency_ratio(df):
     assert not mask.any(), f"recency_ratio yanlış hesaplanmış: {_bad_ids(df, mask)}"
 
 
-def test_loyalty_membership(df):
-    mask = (df["loyalty_member"] == 0) != (df["loyalty_tier"] == "yok")
-    assert not mask.any(), f"Üyelik ile seviye uyuşmuyor: {_bad_ids(df, mask)}"
-    mask = (df["loyalty_member"] == 0) & (df["points_balance"] > 0)
-    assert not mask.any(), f"Üye olmayan müşteride puan var: {_bad_ids(df, mask)}"
+def test_snapshot_matches_recency(df):
+    """Referans tarihi ile son alışveriş gün sayısını doğrular."""
+
+    snapshot = pd.to_datetime(df["snapshot_date"])
+
+    last_purchase = pd.to_datetime(
+        df["last_purchase_date"]
+    )
+
+    calculated_recency = (
+        snapshot - last_purchase
+    ).dt.days
+
+    assert (
+        calculated_recency == df["recency_days"]
+    ).all(), "Son alışveriş gün sayısı hatalı."
 
 
 def test_loyalty_segment_matches_score(df):
