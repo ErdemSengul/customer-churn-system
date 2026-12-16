@@ -10,6 +10,7 @@ Hedef değişkenler:
 Sezon çıktıları     : season_prob_<ürün>, top_season_product, expected_season_orders
                       (sistem tarihine göre: önümüzdeki 90 günün mevsimlerine bağlı)
 """
+import secrets
 import time
 from dataclasses import asdict, dataclass
 
@@ -25,7 +26,7 @@ class DataValidationError(Exception):
 class GeneratorConfig:
     """Dashboard'daki form/slider değerleri buraya gelir."""
     n_customers: int = 10_000
-    seed: int = 42
+    seed: int | None = None
     ref_date: str | None = None         # None = bugünün tarihi (sistem saati). Sezon buna göre belirlenir
     missing_rate: float = 0.02          # seçili sütunlarda eksik değer oranı
     churn_target_rate: float = 0.25     # hedeflenen churn oranı
@@ -51,7 +52,7 @@ class GeneratorConfig:
             self.resolved_ref_date()
         except Exception:
             raise ValueError("Referans tarih geçerli değil (YYYY-AA-GG).")
-        if self.seed < 0:
+        if self.seed is not None and self.seed < 0:
             raise ValueError("Seed negatif olamaz.")
 
 
@@ -237,6 +238,8 @@ def generate(cfg: GeneratorConfig | None = None, progress=None) -> pd.DataFrame:
 
     n = cfg.n_customers
     ref_date = cfg.resolved_ref_date()
+    if cfg.seed is None:
+        cfg.seed = secrets.randbelow(2_147_483_647) + 1
     rng = np.random.default_rng(cfg.seed)
 
     # 0) Gizli özellikler (veri setinde yer almaz)
@@ -356,8 +359,10 @@ def generate(cfg: GeneratorConfig | None = None, progress=None) -> pd.DataFrame:
     penalty = (15 * return_rate
                + 8 * np.clip(complaint_count / order_count * 10, 0, 1)
                + 5 * email_unsubscribed)
-    raw = (100 * (0.25 * R + 0.20 * F + 0.15 * M + 0.10 * T + 0.15 * S + 0.10 * E + 0.05 * Tr)
-           - penalty + 5 * e + rng.normal(0, 3, n))
+    raw = (
+        100 * (0.25 * R + 0.20 * F + 0.15 * M + 0.10 * T + 0.15 * S + 0.10 * E + 0.05 * Tr)
+        - penalty + 5 * e + rng.normal(0, 3, n)
+    )
     loyalty_score = np.clip(55 + 17 * (raw - raw.mean()) / raw.std(), 0, 100).round(1)
     loyalty_segment = pd.cut(
         loyalty_score, bins=[-0.1, 35, 50, 65, 80, 100.1],
@@ -365,21 +370,15 @@ def generate(cfg: GeneratorConfig | None = None, progress=None) -> pd.DataFrame:
     ).astype(str)
 
     # 10b) Churn etiketi: REF_DATE'ten sonraki 90 günü simüle et.
-    # Güncel alışveriş hızı (aylık) = geçmiş hız x mantıksal çarpanlar:
-    #   trend (son 3 ay / önceki 3 ay)          -> yükselen müşteri daha çok alır
-    #   kopma: recency_ratio büyüdükçe düşer    -> kendi ritminden geç kalan azalır
-    #   şikayet, abonelikten çıkma              -> hızı düşürür
-    #   memnuniyet (csat)                       -> hızı artırır
-    #   gözlenmeyen şok                         -> taşınma, maddi durum vb.
     unobserved_shock = np.exp(rng.normal(0, cfg.churn_shock_sigma, n))
-    lam_base = (lam * trend
-                * np.exp(-cfg.churn_decay * np.minimum(recency_ratio, 8))
-                * np.exp(-0.10 * np.minimum(complaint_count, 4))
-                * np.exp(-0.30 * email_unsubscribed)
-                * np.exp(0.10 * (csat - 3.9))
-                * unobserved_shock)
-    # Pazar genelindeki alışveriş canlılığı (tüm müşterilere aynı çarpan): hedef churn oranını
-    # yakalamak için ayarlanır. Poisson'da 0 sipariş olasılığı = exp(-ay * hız).
+    lam_base = (
+        lam * trend
+        * np.exp(-cfg.churn_decay * np.minimum(recency_ratio, 8))
+        * np.exp(-0.10 * np.minimum(complaint_count, 4))
+        * np.exp(-0.30 * email_unsubscribed)
+        * np.exp(0.10 * (csat - 3.9))
+        * unobserved_shock
+    )
     lo, hi = -6.0, 6.0
     for _ in range(50):
         mid = (lo + hi) / 2
