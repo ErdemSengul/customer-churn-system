@@ -41,3 +41,13 @@ def test_consistency():
             ("Yüksek", "Yuksek_Risk"),
             ("Kritik", "Kritik_Risk")
         ]
+
+
+def test_batch_matches_panel_at_boundaries():
+    import numpy as np
+    from src.predict import assign_risk_tiers
+    values = np.array([0, .299, .30, .5427, .75, .76, 1])
+    for threshold in (.24, .5427, .82):
+        assert assign_risk_tiers(values, threshold).tolist() == [
+            risk(p, threshold)[1] for p in values
+        ]

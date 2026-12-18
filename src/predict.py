@@ -116,20 +116,8 @@ def _prepare_features(df: pd.DataFrame, bundle: dict[str, Any]) -> pd.DataFrame:
 
 
 def assign_risk_tiers(probs: np.ndarray, threshold: float) -> np.ndarray:
-    """
-    Optimal karar eşiğine göre dinamik ve hatasız risk segmentasyonu üretir.
-    threshold < 0.30 veya > 0.75 durumlarında da sınır çakışması yaratmaz.
-    """
-    watch_cutoff = round(threshold * 0.55, 4)
-    critical_cutoff = round(max(0.75, threshold + (1.0 - threshold) * 0.50), 4)
-
-    conditions = [
-        probs >= critical_cutoff,
-        probs >= threshold,
-        probs >= watch_cutoff,
-    ]
-    choices = ["Kritik_Risk", "Yuksek_Risk", "Izlenmeli"]
-    return np.select(conditions, choices, default="Dusuk_Risk")
+    """Panel ve toplu tahminde aynı karar kurallarını uygula."""
+    return np.asarray([risk(float(p), threshold)[1] for p in probs])
 
 
 def predict_dataframe(
@@ -308,8 +296,7 @@ def main(argv=None) -> int:
         return 1
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+
 
 def risk(probability, threshold):
     """
@@ -334,3 +321,6 @@ def risk(probability, threshold):
 
     return "İzlenmeli", "Izlenmeli"
 
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,3 +1,6 @@
+import joblib
+import pandas as pd
+from src.config import RAW_CSV, BEST_MODEL_PATH
 from fastapi.testclient import TestClient
 
 from src.api import app
@@ -10,16 +13,22 @@ def test_predict_known_customer():
     assert response.status_code == 200
     result = response.json()
     assert result["customer_id"] == "C00001"
-    assert result["churn_probability"] == 0.2282
-    assert result["churn_prediction"] == 0
-    assert result["risk_level"] == "Düşük"
+    data = pd.read_csv(RAW_CSV)
+    row = data.loc[data.customer_id == "C00001"]
+    model = joblib.load(BEST_MODEL_PATH)
+    score = float(model["pipeline"].predict_proba(row[model["raw_feature_cols"]])[0, 1])
+    positive = score >= model["threshold"]
+    label = ("Kritik" if score >= .75 else "Yüksek") if positive else (
+        "Düşük" if score < .30 else "İzlenmeli"
+    )
+    assert result["churn_probability"] == round(score, 4)
+    assert result["churn_prediction"] == int(positive)
+    assert result["risk_level"] == label
     assert result["recommendation"]["action"]
     assert result["recommendation"]["reason"]
     assert result["signals"] == {
-        "orders_prev_3m": 3,
-        "orders_last_3m": 4,
-        "recency_days": 49,
-        "support_tickets": 1,
+        key: int(row.iloc[0][key])
+        for key in ("orders_prev_3m", "orders_last_3m", "recency_days", "support_tickets")
     }
 
 

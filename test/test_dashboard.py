@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -34,7 +35,7 @@ def test_dashboard_displays_prediction(monkeypatch):
     assert dashboard.metric[0].value == "%22,82"
     assert any("Düşük" in item.value for item in dashboard.markdown)
     get.assert_called_once_with(
-        "http://127.0.0.1:8000/predict/C00001",
+        os.getenv("CHURN_API_URL", "http://127.0.0.1:8000") + "/predict/C00001",
         timeout=10,
     )
 

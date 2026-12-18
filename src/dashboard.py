@@ -1,3 +1,4 @@
+import os
 from urllib.parse import quote
 
 import altair as alt
@@ -7,7 +8,7 @@ import streamlit as st
 from src.portfolio import render_portfolio
 from src.risk_groups import render_risk_groups
 
-API_URL = "http://127.0.0.1:8000"
+API_URL = os.getenv("CHURN_API_URL", "http://127.0.0.1:8000")
 
 RISK_COLORS = {
     "Düşük": ("green", "#12805C"),
@@ -22,6 +23,7 @@ MENU_ITEMS = [
     ("nav_portfolio", "Müşteri portföyü", ":material/groups:"),
     ("nav_risk", "Risk grupları", ":material/bar_chart:"),
     ("nav_prediction", "Müşteri tahmini", ":material/person_search:"),
+    ("nav_shopping", "Alışveriş asistanı", ":material/shopping_bag:"),
     ("nav_twin", "Müşteri senaryosu", ":material/science:"),
     ("nav_tasks", "Görevler", ":material/task_alt:"),
     ("nav_budget", "Bütçe simülasyonu", ":material/payments:"),
@@ -225,6 +227,9 @@ if page in descriptions:
 if page in ("Genel bakış", "Kategori analizi"):
     from src.fashion import render_fashion
     render_fashion(page == "Kategori analizi")
+elif page == "Alışveriş asistanı":
+    from src.shopping import render_shopping
+    render_shopping()
 elif page == "Müşteri portföyü":
     render_portfolio(API_URL)
 elif page == "Hata etkisi":
