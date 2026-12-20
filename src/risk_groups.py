@@ -4,6 +4,7 @@ import altair as alt
 import pandas as pd
 import requests
 import streamlit as st
+from src.appearance import dark
 
 RISK_COLORS = {
     "Düşük": "green",
@@ -151,21 +152,21 @@ def render_risk_groups(api_url):
             x=alt.X("Risk aralığı:N", sort=labels, title=None),
             y=alt.Y(
                 "Müşteri sayısı:Q",
-                axis=alt.Axis(gridColor="#E2E8F0", tickCount=4),
+                axis=alt.Axis(gridColor="#423a50" if dark() else "#E2E8F0", tickCount=4),
             ),
             color=alt.condition(
                 alt.datum["Seçili"],
-                alt.value("#007F78"),
-                alt.value("#C9D8E4"),
+                alt.value("#7041b6"),
+                alt.value("#ddd3ed"),
             ),
             tooltip=[
                 alt.Tooltip("Risk aralığı:N"),
                 alt.Tooltip("Müşteri sayısı:Q", format=",d"),
             ],
         )
-        .properties(height=260)
+        .properties(background="transparent", height=260)
         .configure_view(strokeWidth=0)
-        .configure_axis(domain=False, labelColor="#334155")
+        .configure_axis(domain=False, titleColor="#ded6ee" if dark() else "#334155", labelColor="#e7def5" if dark() else "#334155")
     )
     st.altair_chart(chart, width="stretch")
 

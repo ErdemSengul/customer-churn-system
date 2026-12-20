@@ -161,16 +161,16 @@ def render_shopping():
         st.caption("TELEFON ÖNİZLEMESİ  ·  MAĞAZA UYGULAMASI")
         st.markdown("""
 <style>
-.st-key-shopphone {max-width:345px;margin:auto;border:7px solid #132937;border-radius:34px;background:linear-gradient(145deg,#123744,#12796f);padding:22px 16px 30px;}
-.st-key-shopphone button {background:#f4fffb!important;color:#104d47!important;border:none!important;}
-.st-key-shopphone button p {color:#104d47!important;}
-.st-key-shopphone button:hover {background:#bff4e3!important;}
+.st-key-shopphone {max-width:345px;margin:auto;border:7px solid #241735;border-radius:34px;background:linear-gradient(145deg,#422464,#874c87);padding:22px 16px 30px;}
+.st-key-shopphone button {background:#fff9ff!important;color:#462660!important;border:none!important;}
+.st-key-shopphone button p {color:#462660!important;}
+.st-key-shopphone button:hover {background:#eedfff!important;}
 </style>""", unsafe_allow_html=True)
         with st.container(key="shopphone"):
             st.markdown(f"""
-<div style="margin:0 auto 24px;width:72px;height:6px;background:#0c202d;border-radius:8px"></div>
+<div style="margin:0 auto 24px;width:72px;height:6px;background:#180f26;border-radius:8px"></div>
 <div style="letter-spacing:3px;font-size:11px;margin:18px 6px;color:white">CHURNSHIELD · STİL</div>
-<div style="background:#f8faf9;color:#163746;padding:21px;border-radius:19px">
+<div class="shop-message" style="background:#f8faf9;color:#362444;padding:21px;border-radius:19px">
 <strong style="font-size:20px">{escape(title)}</strong>
 <div style="margin:16px 0;overflow-wrap:anywhere;white-space:pre-wrap">{escape(draft.strip() or 'Mesaj taslağı boş.')}</div></div>
 """, unsafe_allow_html=True)

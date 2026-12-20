@@ -52,6 +52,8 @@ her müşterinin 8 defterde de kaydı var mı, birleştirince satır çoğaldı 
 
 Önce projeyi bilgisayara indirip (git clone / git pull) proje klasöründe bir terminal açın.
 
+Docker Desktop ile tüm sistemi çalıştırmak için [README](../README.md) adımlarını izleyin. Aşağıdaki kurulum yalnızca Docker kullanmayanlar içindir.
+
 ### 1. Python paketleri
 
 ```bash
@@ -75,19 +77,8 @@ cp .env.example .env        # Mac / Linux
 
 `.env` içindeki şifre GitHub'a gitmez (`.gitignore`'da). Varsayılan değerlerle her şey çalışır.
 
-### 3. PostgreSQL'i açın — iki yoldan birini seçin
+### 3. Yerel PostgreSQL kurulumu
 
-**Yol A — Docker (önerilen, herkeste aynı kurulum):**
-[Docker Desktop](https://www.docker.com/products/docker-desktop/) kurulu ve açık olsun, sonra:
-
-```bash
-docker compose up -d        # veritabanını açar (ilk sefer internetten indirir)
-docker compose ps           # "healthy" yazıyorsa hazır
-```
-
-Kapatmak: `docker compose down` · Verileri de silmek: `docker compose down -v`
-
-**Yol B — PostgreSQL'i doğrudan kurmak:**
 [postgresql.org/download](https://www.postgresql.org/download/) adresinden kurun (kurulumda verilen
 `postgres` şifresini not edin). Sonra kurulumla gelen **SQL Shell (psql)** veya **pgAdmin** ile
 `postgres` kullanıcısıyla bağlanıp şunu çalıştırın:
@@ -96,9 +87,6 @@ Kapatmak: `docker compose down` · Verileri de silmek: `docker compose down -v`
 CREATE USER churn WITH PASSWORD 'churn';
 CREATE DATABASE churn OWNER churn;
 ```
-
-> Bilgisayarda hem Docker'lı hem kurulu PostgreSQL varsa ikisi aynı kapıyı (5432) kullanmak ister.
-> Bu durumda `.env` içinde `POSTGRES_PORT=5433` yapın.
 
 ### 4. Tek komutla hazırla
 
@@ -167,7 +155,7 @@ devam edebilir.
 | `src/config.py` | Klasör yolları ve veritabanı ayarları (`.env`'den okur) |
 | `src/data_loader.py` | Veritabanına yazma / okuma / kontrol (eski boş `dataloader.py` yerine; `generate_synthetic.py` zaten `src.data_loader` adını bekliyordu) |
 | `test/test_database.py` | Veritabanı testleri (PostgreSQL kapalıysa "atlandı" olur) |
-| `docker-compose.yml` | PostgreSQL'i tek komutla açar |
+| `docker-compose.yml` | PostgreSQL, ilk kurulum, API ve paneli başlatır |
 | `.env.example`, `.gitignore` | Ayar şablonu; şifrelerin GitHub'a gitmemesi |
 | `requirements.txt` | `psycopg` ve `python-dotenv` eklendi; dosya UTF-8'e çevrildi |
 | `data/raw/customers.csv` | Güncel üreticiyle yeniden üretilmiş veri (10.000 müşteri, %25 churn) |

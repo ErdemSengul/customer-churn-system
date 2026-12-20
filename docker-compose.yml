@@ -1,26 +1,80 @@
-# PostgreSQL veritabanını tek komutla açar:  docker compose up -d
-# Kapatmak için:                               docker compose down
-# Verileri de tamamen silmek için:             docker compose down -v
-# Ayarlar .env dosyasından okunur (.env.example'a bakın).
+x-db-env: &db-env
+  POSTGRES_DB: ${POSTGRES_DB:-churn}
+  POSTGRES_USER: ${POSTGRES_USER:-churn}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-churn}
+
+x-app-env: &app-env
+  <<: *db-env
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  CHURN_API_URL: http://api:8000
+
+x-app: &app
+  image: ${COMPOSE_PROJECT_NAME:-churnshield}-app:local
+  environment: *app-env
+  init: true
+
+x-health: &health
+  interval: 10s
+  timeout: 6s
+  retries: 10
+  start_period: 20s
+
 services:
   db:
     image: postgres:16
-    container_name: churn-postgres
     restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-churn}
-      POSTGRES_USER: ${POSTGRES_USER:-churn}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-churn}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+    environment: *db-env
     volumes:
-      - churn_pgdata:/var/lib/postgresql/data                       # veriler burada kalıcı durur
-      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro # ilk açılışta tabloları kurar
+      - churn_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-churn} -d ${POSTGRES_DB:-churn}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+      <<: *health
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -p 5432 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 3s
+
+  init:
+    <<: *app
+    build:
+      context: .
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "src.compose_init"]
+
+  api:
+    <<: *app
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      init:
+        condition: service_completed_successfully
+    command: ["python", "-m", "uvicorn", "src.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:${CHURN_API_PORT:-8000}:8000"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=5).close()"]
+
+  dashboard:
+    <<: *app
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      init:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+    command: ["python", "-m", "streamlit", "run", "src/dashboard.py", "--server.address", "0.0.0.0", "--server.port", "8501"]
+    ports:
+      - "127.0.0.1:${CHURN_DASHBOARD_PORT:-8501}:8501"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/_stcore/health', timeout=5).close()"]
 
 volumes:
   churn_pgdata:

@@ -2,10 +2,11 @@ import altair as alt
 import pandas as pd
 import requests
 import streamlit as st
+from src.appearance import dark
 
 from src.risk_groups import load_risk_groups
 
-ACCENT = "#007F78"
+ACCENT = "#7041b6"
 GRID = "#E2E8F0"
 TEXT = "#334155"
 CHART_HEIGHT = 220
@@ -28,22 +29,22 @@ def render_region_chart(customers):
 
     chart = (
         alt.Chart(counts)
-        .mark_bar(size=14, cornerRadiusEnd=4, color=ACCENT)
+        .mark_bar(size=14, cornerRadiusEnd=4, color=("#b88cf8" if dark() else ACCENT))
         .encode(
             y=alt.Y("Bölge:N", sort="-x", title=None),
             x=alt.X(
                 "Müşteri sayısı:Q",
                 title=None,
-                axis=alt.Axis(gridColor=GRID, tickCount=4),
+                axis=alt.Axis(gridColor=("#423a50" if dark() else GRID), tickCount=4),
             ),
             tooltip=[
                 alt.Tooltip("Bölge:N"),
                 alt.Tooltip("Müşteri sayısı:Q", format=",d"),
             ],
         )
-        .properties(height=CHART_HEIGHT)
+        .properties(background="transparent", height=CHART_HEIGHT)
         .configure_view(strokeWidth=0)
-        .configure_axis(domain=False, ticks=False, labelColor=TEXT)
+        .configure_axis(domain=False, titleColor="#ded6ee" if dark() else "#334155", ticks=False, labelColor=("#e7def5" if dark() else TEXT))
     )
     st.altair_chart(chart, width="stretch")
 
@@ -71,7 +72,7 @@ def render_risk_chart(api_url):
 
     chart = (
         alt.Chart(counts)
-        .mark_bar(size=17, cornerRadiusEnd=4, color=ACCENT)
+        .mark_bar(size=17, cornerRadiusEnd=4, color=("#b88cf8" if dark() else ACCENT))
         .encode(
             x=alt.X(
                 "Olasılık aralığı:N",
@@ -82,16 +83,16 @@ def render_risk_chart(api_url):
             y=alt.Y(
                 "Müşteri sayısı:Q",
                 title=None,
-                axis=alt.Axis(gridColor=GRID, tickCount=4),
+                axis=alt.Axis(gridColor=("#423a50" if dark() else GRID), tickCount=4),
             ),
             tooltip=[
                 alt.Tooltip("Olasılık aralığı:N", title="Olasılık aralığı (%)"),
                 alt.Tooltip("Müşteri sayısı:Q", format=",d"),
             ],
         )
-        .properties(height=CHART_HEIGHT)
+        .properties(background="transparent", height=CHART_HEIGHT)
         .configure_view(strokeWidth=0)
-        .configure_axis(domain=False, ticks=False, labelColor=TEXT)
+        .configure_axis(domain=False, titleColor="#ded6ee" if dark() else "#334155", ticks=False, labelColor=("#e7def5" if dark() else TEXT))
     )
     st.altair_chart(chart, width="stretch")
 
@@ -112,13 +113,13 @@ def render_orders_chart(profile):
             "Sipariş sayısı:Q",
             title=None,
             scale=alt.Scale(zero=True),
-            axis=alt.Axis(gridColor=GRID, tickCount=4, format="d"),
+            axis=alt.Axis(gridColor=("#423a50" if dark() else GRID), tickCount=4, format="d"),
         ),
     )
     bars = base.mark_bar(size=24, cornerRadiusEnd=5).encode(
         color=alt.Color(
             "Dönem:N",
-            scale=alt.Scale(domain=periods, range=["#93ADC4", ACCENT]),
+            scale=alt.Scale(domain=periods, range=["#bfaed9", ACCENT]),
             legend=None,
         ),
         tooltip=[
@@ -126,14 +127,14 @@ def render_orders_chart(profile):
             alt.Tooltip("Sipariş sayısı:Q", format="d"),
         ],
     )
-    labels = base.mark_text(dy=-10, color=TEXT, fontWeight="bold").encode(
+    labels = base.mark_text(dy=-10, color=("#e7def5" if dark() else TEXT), fontWeight="bold").encode(
         text=alt.Text("Sipariş sayısı:Q", format="d"),
     )
     chart = (
         (bars + labels)
-        .properties(height=180)
+        .properties(background="transparent", height=180)
         .configure_view(strokeWidth=0)
-        .configure_axis(domain=False, ticks=False, labelColor=TEXT)
+        .configure_axis(domain=False, titleColor="#ded6ee" if dark() else "#334155", ticks=False, labelColor=("#e7def5" if dark() else TEXT))
     )
     st.altair_chart(chart, width="stretch")
 
@@ -178,6 +179,19 @@ def render_portfolio(api_url):
         st.info("Veri setinde müşteri kaydı bulunamadı.")
         return
 
+    segment_names = {
+        "Kayip_Riski": "Kritik",
+        "Riskli": "Riskli",
+        "Potansiyel": "Standart",
+        "Sadik": "Sadık",
+        "Sampiyon": "Vazgeçilmez",
+    }
+    customers = customers.copy()
+    customers["loyalty_segment"] = customers["loyalty_segment"].replace(segment_names)
+    present = set(customers["loyalty_segment"].dropna())
+    ordered = [name for name in segment_names.values() if name in present]
+    ordered.extend(sorted(present.difference(ordered)))
+
     total, regions, churn = st.columns(3, gap="medium")
     total.metric("Toplam müşteri", f"{len(customers):,}".replace(",", "."), border=True)
     regions.metric("Bölge sayısı", customers["region"].nunique(), border=True)
@@ -209,7 +223,7 @@ def render_portfolio(api_url):
     )
     segment = segment_filter.selectbox(
         "Sadakat segmenti",
-        ["Tümü", *sorted(customers["loyalty_segment"].dropna().unique())],
+        ["Tümü", *ordered],
     )
     search = search_filter.text_input("Müşteri numarası veya şehir ara").strip()
 

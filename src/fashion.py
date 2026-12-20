@@ -4,6 +4,7 @@ from time import monotonic
 import altair as alt
 import pandas as pd
 import streamlit as st
+from src.appearance import dark
 from fastapi import HTTPException
 
 from src.api import load_prediction_data
@@ -51,7 +52,7 @@ def chart(summary, field, title, color, limit):
     scale = alt.Scale(domain=[0, max(float(part[field].max()) * 1.32, 0.01)])
     base = alt.Chart(part).encode(
         y=alt.Y("category:N", sort="-x", title=None,
-                axis=alt.Axis(domain=False, ticks=False, labelLimit=145, labelPadding=9)),
+                axis=alt.Axis(domain=False, ticks=False, labelLimit=145, labelPadding=9, labelColor="#e3dcef" if dark() else "#40354f")),
         x=alt.X(field + ":Q", title=None, scale=scale, axis=None),
         tooltip=[alt.Tooltip("category:N", title="Tercih"),
                  alt.Tooltip("people:Q", title="Müşteri"),
@@ -59,8 +60,8 @@ def chart(summary, field, title, color, limit):
                  alt.Tooltip("risk:Q", title="Ort. risk", format=".1%")])
     bars = base.mark_bar(size=12, cornerRadiusEnd=6, cornerRadiusTopLeft=6, cornerRadiusBottomLeft=6).encode(
         color=alt.condition(alt.datum.category == part.iloc[0]["category"], alt.value(color),
-                            alt.value("#77beb3" if field == "flagged" else "#a5b5e5")))
-    numbers = base.mark_text(align="left", dx=6, color="#233949").encode(text="label:N")
+                            alt.value("#c3aae8" if field == "flagged" else "#edb0ac")))
+    numbers = base.mark_text(align="left", dx=6, color="#f3edff" if dark() else "#302640").encode(text="label:N")
     with st.container(border=True, key="chart_"+field):
         st.markdown(f'<div class="chart-head">{title}<span>İlk {len(part)} grup</span></div>', unsafe_allow_html=True)
         st.altair_chart((bars + numbers).properties(height=30*len(part),background="transparent")
@@ -97,9 +98,9 @@ def render_fashion(detail=False):
         summary = summarize(df)
         left, right = st.columns(2)
         with left:
-            chart(summary, "flagged", "Öncelikli müşteri sayısı", "#09796F", 7)
+            chart(summary, "flagged", "Öncelikli müşteri sayısı", "#7549bb", 7)
         with right:
-            chart(summary, "risk", "Ortalama risk", "#4b60b4", 7)
+            chart(summary, "risk", "Ortalama risk", "#b34d68", 7)
         top = summary.iloc[0]
         highest = summary.nlargest(1,"risk").iloc[0]
         st.markdown(f'<div class="insight"><b>{top.category}</b> grubunda {fmt(top.flagged)} müşteri inceleme eşiğine ulaşıyor. '
@@ -113,7 +114,7 @@ def render_fashion(detail=False):
                         "Grubun 12 aylık harcaması (TL)", "Ort. iade (%)"]
     else:
         st.subheader("İnceleme listesi")
-        only = st.checkbox("Yalnızca karar eşiğine ulaşanlar", value=True)
+        only = st.checkbox("Yalnızca öncelikli müşterileri göster", value=True)
         selected = df[df.flag] if only else df
         show = selected.sort_values("score", ascending=False).copy()
         show["review"] = "Alışveriş sıklığını incele"

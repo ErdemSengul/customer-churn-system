@@ -4,6 +4,7 @@ from urllib.parse import quote
 import altair as alt
 import requests
 import streamlit as st
+from src.appearance import apply_mode, dark
 
 from src.portfolio import render_portfolio
 from src.risk_groups import render_risk_groups
@@ -26,6 +27,7 @@ MENU_ITEMS = [
     ("nav_shopping", "Alışveriş asistanı", ":material/shopping_bag:"),
     ("nav_twin", "Müşteri senaryosu", ":material/science:"),
     ("nav_tasks", "Görevler", ":material/task_alt:"),
+    ("nav_campaigns", "Kampanya takibi", ":material/campaign:"),
     ("nav_budget", "Bütçe simülasyonu", ":material/payments:"),
     ("nav_bug_impact", "Hata etkisi", ":material/bug_report:"),
 ]
@@ -40,12 +42,13 @@ def render_probability_chart(probability, color):
         domain=False,
         ticks=False,
         labelPadding=8,
+        labelColor="#ece6f6" if dark() else "#433955",
     )
     x_axis = alt.X("value:Q", scale=scale, axis=axis, title=None)
 
     track = (
         alt.Chart(alt.Data(values=[{"value": 100}]))
-        .mark_bar(size=14, color="#E2E8F0", cornerRadius=7)
+        .mark_bar(size=14, color="#393747" if dark() else "#E2E8F0", cornerRadius=7)
         .encode(x=x_axis)
     )
     fill = (
@@ -58,7 +61,7 @@ def render_probability_chart(probability, color):
             ),
         )
     )
-    chart = (track + fill).properties(height=35).configure_view(strokeWidth=0)
+    chart = (track + fill).properties(background="transparent", height=35).configure_view(strokeWidth=0)
     st.altair_chart(chart, width="stretch")
 
 
@@ -112,6 +115,11 @@ def render_prediction():
         with st.container(border=True):
             st.subheader(":material/monitoring: Tahmin sonucu")
 
+            if submitted:
+                st.session_state["last_prediction_id"] = customer_id
+            elif st.session_state.get("last_prediction_id") == customer_id and customer_id:
+                submitted = True
+
             if not submitted:
                 st.info(
                     "Bir müşteri numarası girip Tahmin al’a bas.",
@@ -160,6 +168,9 @@ def render_prediction():
             risk_column.markdown(f":{badge_color}-badge[{risk}]")
             render_probability_chart(probability, chart_color)
 
+        from src.retention_insights import explain
+        explain(customer_id, probability)
+
         signals = result.get("signals")
         if signals:
             render_signals(signals)
@@ -186,6 +197,7 @@ def select_page(page_name):
 st.set_page_config(page_title="ChurnShield AI · Hazır Giyim", layout="wide")
 from src.visual import theme, brand, banner
 theme()
+apply_mode()
 
 if "active_page" not in st.session_state:
     st.session_state["active_page"] = "Genel bakış"
@@ -194,12 +206,14 @@ page = st.session_state["active_page"]
 
 with st.sidebar:
     brand()
+    from src.appearance import selector
+    selector()
 
     sections = {"nav_overview": "GENEL", "nav_portfolio": "MÜŞTERİLER",
                 "nav_tasks": "OPERASYON", "nav_bug_impact": "YAZILIM KALİTESİ"}
     for key, label, icon in MENU_ITEMS:
         if key in sections:
-            st.markdown(f'<div style="padding:7px 0 19px 12px;font-size:10px;letter-spacing:.15em;font-weight:700;color:#9bb5c5">{sections[key]}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div style="padding:7px 0 19px 12px;font-size:10px;letter-spacing:.15em;font-weight:700;color:#bfb0d2">{sections[key]}</div>', unsafe_allow_html=True)
         st.button(
             label,
             key=key,
@@ -241,6 +255,9 @@ elif page == "Müşteri senaryosu":
 elif page == "Bütçe simülasyonu":
     from src.budget import render_budget
     render_budget(API_URL)
+elif page == "Kampanya takibi":
+    from src.retention_insights import campaigns
+    campaigns()
 elif page == "Görevler":
     from src.task_board import render_tasks
     render_tasks(API_URL)
