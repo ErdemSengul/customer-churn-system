@@ -1,5 +1,5 @@
 **
-!requirements-panel.txt
+!requirements.txt
 !src/
 !src/*.py
 !test/

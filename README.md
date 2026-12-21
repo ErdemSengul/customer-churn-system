@@ -46,7 +46,7 @@ Python 3.12 ve PostgreSQL 16 ile test edildi. Proje kökünde aşağıdaki komut
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-panel.txt
+python -m pip install -r requirements.txt
 cp -n .env.example .env
 ```
 

@@ -8,8 +8,8 @@ ENV PYTHONUNBUFFERED=1 \
     STREAMLIT_SERVER_FILE_WATCHER_TYPE=none
 
 WORKDIR /app
-COPY requirements-panel.txt ./
-RUN python -m pip install --no-cache-dir --only-binary=:all: -r requirements-panel.txt \
+COPY requirements.txt ./
+RUN python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt \
     && useradd --create-home --uid 10001 churnshield
 
 COPY src/ ./src/
